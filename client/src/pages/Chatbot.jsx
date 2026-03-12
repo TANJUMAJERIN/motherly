@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import axios from "axios";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import Navbar from "../components/Navbar";
 
 const CHATBOT_WEBHOOK_URL = import.meta.env.VITE_CHATBOT_WEBHOOK_URL;
@@ -42,6 +44,33 @@ const SUGGESTIONS = [
   "How to cope with postpartum anxiety?",
   "What are normal developmental milestones?",
 ];
+
+const BOT_MESSAGE_COMPONENTS = {
+  p: ({ children }) => <p className="mt-0 mb-3 last:mb-0">{children}</p>,
+  ul: ({ children }) => (
+    <ul className="mb-3 space-y-2 pl-5 list-disc">{children}</ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="mb-3 space-y-2 pl-5 list-decimal">{children}</ol>
+  ),
+  li: ({ children }) => (
+    <li className="pl-1 marker:text-primary">{children}</li>
+  ),
+  strong: ({ children }) => (
+    <strong className="font-semibold text-gray-900">{children}</strong>
+  ),
+  h1: ({ children }) => (
+    <h1 className="mb-3 text-base font-semibold text-gray-900">{children}</h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mb-3 text-base font-semibold text-gray-900">{children}</h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-primary">
+      {children}
+    </h3>
+  ),
+};
 
 export default function Chatbot() {
   const [messages, setMessages] = useState([
@@ -94,6 +123,18 @@ export default function Chatbot() {
     return "Sorry, I could not understand the chatbot response.";
   };
 
+  const formatBotMessage = (text) => {
+    if (!text) return "";
+
+    return text
+      .replace(/\r\n/g, "\n")
+      .replace(/([.!?])\s+(\*\*[^*]+:\*\*)/g, "$1\n\n$2")
+      .replace(/(\*\*[^*]+:\*\*)\s+\*/g, "$1\n\n*")
+      .replace(/\s+\*\s+(?=\*\*|[A-Za-z])/g, "\n* ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  };
+
   const sendMessage = async (text) => {
     if (!text.trim() || typing) return;
 
@@ -128,7 +169,7 @@ export default function Chatbot() {
       const botMsg = {
         id: Date.now() + 1,
         sender: "bot",
-        text: getBotResponseText(res.data),
+        text: formatBotMessage(getBotResponseText(res.data)),
         time: getTime(),
       };
 
@@ -252,7 +293,16 @@ export default function Chatbot() {
                       <div
                         className={`px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.sender === "user" ? "bg-gradient-to-br from-primary to-primary-dark text-white rounded-br-sm" : "bg-bg-light text-gray-700 rounded-bl-sm"}`}
                       >
-                        {msg.text}
+                        {msg.sender === "bot" ? (
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            components={BOT_MESSAGE_COMPONENTS}
+                          >
+                            {msg.text}
+                          </ReactMarkdown>
+                        ) : (
+                          <p className="whitespace-pre-wrap">{msg.text}</p>
+                        )}
                       </div>
 
                       <span className="text-gray-400 text-xs mt-1 px-1">
