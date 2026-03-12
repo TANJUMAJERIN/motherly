@@ -1,0 +1,319 @@
+import { useState, useRef, useEffect } from 'react';
+import { v4 as uuidv4 } from 'uuid';
+import axios from 'axios';
+import Navbar from '../components/Navbar';
+
+const TOPICS = [
+  { key: 'pregnancy', label: '🤰 Pregnancy', msg: 'Tell me about pregnancy care' },
+  { key: 'nutrition', label: '🥗 Nutrition', msg: 'What should I eat?' },
+  { key: 'baby-care', label: '👶 Baby Care', msg: 'How do I care for my newborn?' },
+  { key: 'breastfeeding', label: '🍼 Breastfeeding', msg: 'Help with breastfeeding' },
+  { key: 'sleep', label: '😴 Sleep', msg: 'Baby sleep advice' },
+  { key: 'development', label: '📈 Development', msg: 'Baby developmental milestones' },
+  { key: 'health', label: '🏥 Health', msg: 'When should I call the doctor?' },
+  { key: 'emotional', label: '💝 Emotional Support', msg: "I'm feeling overwhelmed" },
+];
+
+const SUGGESTIONS = [
+  'What should I eat during pregnancy?',
+  'How to establish a sleep routine?',
+  'When to start solid foods?',
+  'How to cope with postpartum anxiety?',
+  'What are normal developmental milestones?',
+];
+
+export default function Chatbot() {
+
+  const [sessionId] = useState(() => uuidv4());
+
+  const [messages, setMessages] = useState([
+    {
+      id: 1,
+      sender: 'bot',
+      text: "Hello! I'm your Motherly AI assistant. I'm here to help answer your questions about pregnancy, baby care, and motherhood. What would you like to know today?",
+      time: 'Just now'
+    },
+  ]);
+
+  const [input, setInput] = useState('');
+  const [typing, setTyping] = useState(false);
+
+  const messagesEndRef = useRef(null);
+
+  const scrollToBottom = () =>
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+
+  useEffect(scrollToBottom, [messages, typing]);
+
+  const getTime = () =>
+    new Date().toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+
+  const sendMessage = async (text) => {
+
+    if (!text.trim() || typing) return;
+
+    const userMsg = {
+      id: Date.now(),
+      sender: 'user',
+      text,
+      time: getTime()
+    };
+
+    setMessages(prev => [...prev, userMsg]);
+    setInput('');
+    setTyping(true);
+
+    try {
+
+      const res = await axios.post('/api/chatbot/message', {
+        message: text,
+        sessionId,
+      });
+
+      const botMsg = {
+        id: Date.now() + 1,
+        sender: 'bot',
+        text: res.data.response,
+        time: getTime()
+      };
+
+      setMessages(prev => [...prev, botMsg]);
+
+    } catch (error) {
+
+      const errorMsg = {
+        id: Date.now() + 1,
+        sender: 'bot',
+        text: "Sorry, I'm having trouble responding right now. Please try again.",
+        time: getTime()
+      };
+
+      setMessages(prev => [...prev, errorMsg]);
+
+    } finally {
+
+      setTyping(false);
+
+    }
+  };
+
+  const clearChat = () => {
+
+    if (window.confirm('Clear the chat history?')) {
+
+      axios.post('/api/chatbot/reset', { sessionId }).catch(() => {});
+
+      setMessages([
+        {
+          id: 1,
+          sender: 'bot',
+          text: "Hello! I'm your Motherly AI assistant. What would you like to know today?",
+          time: 'Just now'
+        }
+      ]);
+
+    }
+  };
+
+  return (
+
+    <div className="min-h-screen font-poppins bg-bg-light flex flex-col">
+
+      <Navbar variant="dashboard" />
+
+      <section className="flex-1 pt-24 pb-6">
+
+        <div className="max-w-6xl mx-auto px-5 h-full">
+
+          <div className="flex gap-6 h-[calc(100vh-7rem)]">
+
+            {/* Sidebar */}
+
+            <aside className="hidden lg:flex flex-col w-64 gap-5 shrink-0">
+
+              <div className="bg-white rounded-2xl p-5 shadow-soft">
+
+                <h3 className="text-sm font-semibold text-gray-800 mb-4">
+                  Quick Topics
+                </h3>
+
+                <div className="flex flex-col gap-2">
+
+                  {TOPICS.map(t => (
+
+                    <button
+                      key={t.key}
+                      disabled={typing}
+                      onClick={() => sendMessage(t.msg)}
+                      className="text-left text-sm py-2 px-3 rounded-xl text-gray-600 hover:bg-bg-light hover:text-primary transition-all disabled:opacity-50"
+                    >
+                      {t.label}
+                    </button>
+
+                  ))}
+
+                </div>
+
+              </div>
+
+              <div className="bg-white rounded-2xl p-5 shadow-soft">
+
+                <h4 className="text-sm font-semibold text-gray-800 mb-3">
+                  Suggested Questions
+                </h4>
+
+                <div className="flex flex-col gap-2">
+
+                  {SUGGESTIONS.map((s, i) => (
+
+                    <button
+                      key={i}
+                      disabled={typing}
+                      onClick={() => sendMessage(s)}
+                      className="text-left text-xs py-2 px-3 rounded-xl bg-bg-light text-gray-600 hover:bg-primary/10 hover:text-primary transition-all leading-snug disabled:opacity-50"
+                    >
+                      {s}
+                    </button>
+
+                  ))}
+
+                </div>
+
+              </div>
+
+            </aside>
+
+            {/* Chat Area */}
+
+            <div className="flex-1 bg-white rounded-2xl shadow-soft flex flex-col overflow-hidden">
+
+              {/* Header */}
+
+              <div className="flex items-center justify-between px-6 py-4 border-b border-border-color">
+
+                <div>
+                  <h2 className="text-lg font-bold text-gray-800">
+                    Ask Motherly AI
+                  </h2>
+                  <p className="text-gray-400 text-xs">
+                    Your 24/7 companion for motherhood questions
+                  </p>
+                </div>
+
+                <button
+                  onClick={clearChat}
+                  className="px-4 py-1.5 rounded-full border border-border-color text-gray-500 text-sm hover:border-primary hover:text-primary transition-all"
+                >
+                  Clear Chat
+                </button>
+
+              </div>
+
+              {/* Messages */}
+
+              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+                {messages.map(msg => (
+
+                  <div
+                    key={msg.id}
+                    className={`flex gap-3 items-end ${msg.sender === 'user' ? 'flex-row-reverse' : ''}`}
+                  >
+
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center text-lg shrink-0 ${msg.sender === 'bot' ? 'bg-primary/10' : 'bg-gray-100'}`}>
+                      {msg.sender === 'bot' ? '🤖' : '👤'}
+                    </div>
+
+                    <div className={`max-w-[75%] ${msg.sender === 'user' ? 'items-end' : 'items-start'} flex flex-col`}>
+
+                      <div className={`px-4 py-3 rounded-2xl text-sm leading-relaxed ${msg.sender === 'user' ? 'bg-gradient-to-br from-primary to-primary-dark text-white rounded-br-sm' : 'bg-bg-light text-gray-700 rounded-bl-sm'}`}>
+                        {msg.text}
+                      </div>
+
+                      <span className="text-gray-400 text-xs mt-1 px-1">
+                        {msg.time}
+                      </span>
+
+                    </div>
+
+                  </div>
+
+                ))}
+
+                {typing && (
+
+                  <div className="flex gap-3 items-end">
+
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-lg">
+                      🤖
+                    </div>
+
+                    <div className="bg-bg-light rounded-2xl rounded-bl-sm px-4 py-3">
+
+                      <div className="flex gap-1 items-center">
+                        <span className="w-2 h-2 rounded-full bg-primary typing-dot" />
+                        <span className="w-2 h-2 rounded-full bg-primary typing-dot" />
+                        <span className="w-2 h-2 rounded-full bg-primary typing-dot" />
+                      </div>
+
+                    </div>
+
+                  </div>
+
+                )}
+
+                <div ref={messagesEndRef} />
+
+              </div>
+
+              {/* Input */}
+
+              <div className="px-6 py-4 border-t border-border-color">
+
+                <form
+                  onSubmit={e => {
+                    e.preventDefault();
+                    sendMessage(input);
+                  }}
+                  className="flex gap-3"
+                >
+
+                  <input
+                    type="text"
+                    value={input}
+                    onChange={e => setInput(e.target.value)}
+                    placeholder="Ask me anything about pregnancy, baby care, or motherhood..."
+                    className="flex-1 px-4 py-3 border border-border-color rounded-xl focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm"
+                    autoComplete="off"
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={!input.trim() || typing}
+                    className="px-6 py-3 rounded-xl bg-gradient-to-br from-primary to-primary-dark text-white font-medium text-sm hover:-translate-y-0.5 hover:shadow-softlg transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                  >
+                    Send ➤
+                  </button>
+
+                </form>
+
+                <p className="text-gray-400 text-xs mt-2">
+                  ⚠️ This chatbot provides general information. Always consult healthcare professionals for medical advice.
+                </p>
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      </section>
+
+    </div>
+  );
+}
