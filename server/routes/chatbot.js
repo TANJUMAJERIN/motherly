@@ -256,53 +256,12 @@ router.post("/message", authMiddleware, async (req, res) => {
     );
     return res.json(webhookResponse);
   } catch (err) {
-    console.warn(
-      "Webhook proxy failed. Falling back to local chatbot engine.",
-      err.message,
-    );
+    console.error("Webhook proxy failed.", err.message);
+    return res.status(502).json({
+      message: "Failed to reach chatbot webhook",
+      error: err.message,
+    });
   }
-
-  const now = Date.now();
-  const geminiAvailable =
-    ai && (!geminiDisabledUntil || now > geminiDisabledUntil);
-
-  if (geminiAvailable) {
-    try {
-      const chat = getChatSession(sessionId);
-      const result = await chat.sendMessage({ message });
-      return res.json({ response: result.text, source: "ai" });
-    } catch (err) {
-      const errMsg = err.message || "";
-      if (isDailyQuotaExhausted(errMsg)) {
-        // Disable Gemini for the rest of the day (24h)
-        geminiDisabledUntil = now + 24 * 60 * 60 * 1000;
-        console.warn(
-          "Gemini daily quota exhausted. Falling back to knowledge base for 24h.",
-        );
-      } else if (isQuotaExhausted(errMsg)) {
-        // Per-minute limit: disable for 1 minute
-        geminiDisabledUntil = now + 60 * 1000;
-        console.warn("Gemini rate limit hit. Pausing for 1 minute.");
-      } else {
-        console.error("Gemini API error:", errMsg);
-      }
-    }
-  }
-
-  // Fallback: keyword-based knowledge base
-  const lower = message.toLowerCase();
-  for (const [, data] of Object.entries(knowledgeBase)) {
-    for (const keyword of data.keywords) {
-      if (lower.includes(keyword)) {
-        const response =
-          data.responses[Math.floor(Math.random() * data.responses.length)];
-        return res.json({ response, source: "kb" });
-      }
-    }
-  }
-  const response =
-    defaultResponses[Math.floor(Math.random() * defaultResponses.length)];
-  res.json({ response, source: "kb" });
 });
 
 router.post("/reset", (req, res) => {

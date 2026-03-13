@@ -4,6 +4,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Navbar from "../components/Navbar";
 
+const CHATBOT_WEBHOOK_URL = import.meta.env.VITE_CHATBOT_WEBHOOK_URL;
+
 const TOPICS = [
   {
     key: "pregnancy",
@@ -88,6 +90,7 @@ export default function Chatbot() {
 
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
+  const [profileData, setProfileData] = useState(null);
 
   const messagesEndRef = useRef(null);
 
@@ -95,6 +98,17 @@ export default function Chatbot() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
 
   useEffect(scrollToBottom, [messages, typing]);
+
+  const loadProfileData = async () => {
+    const res = await axios.get("/api/profile");
+    return res.data?.profile || null;
+  };
+
+  useEffect(() => {
+    loadProfileData()
+      .then((profile) => setProfileData(profile))
+      .catch(() => setProfileData(null));
+  }, []);
 
   const getTime = () =>
     new Date().toLocaleTimeString("en-US", {
@@ -154,10 +168,32 @@ export default function Chatbot() {
     setTyping(true);
 
     try {
-      const res = await axios.post("/api/chatbot/message", {
-        message: text,
-        sessionId: sessionIdRef.current,
-      });
+      if (!CHATBOT_WEBHOOK_URL) {
+        throw new Error("Missing VITE_CHATBOT_WEBHOOK_URL");
+      }
+
+      const latestProfile =
+        profileData || (await loadProfileData().catch(() => null));
+
+      if (!profileData && latestProfile) {
+        setProfileData(latestProfile);
+      }
+
+      const res = await axios.post(
+        CHATBOT_WEBHOOK_URL,
+        {
+          message: text,
+          context: {
+            sessionId: sessionIdRef.current,
+            profile: latestProfile,
+          },
+        },
+        {
+          headers: {
+            "Content-Type": "application/json",
+          },
+        },
+      );
 
       const botMsg = {
         id: Date.now() + 1,
