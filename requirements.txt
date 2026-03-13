@@ -1,0 +1,49 @@
+# ============================================================
+# Motherly — Project Requirements
+# ============================================================
+# NOTE: This is a Node.js / React project.
+# Dependencies are managed via npm and package.json files.
+# This file serves as a human-readable reference.
+#
+# To install all dependencies, run:
+#   cd server && npm install
+#   cd client && npm install
+# ============================================================
+
+
+# ── Runtime ──────────────────────────────────────────────────
+Node.js        >= 18.0.0
+npm            >= 9.0.0
+
+
+# ── Backend (server/package.json) ────────────────────────────
+express              ^4.21.1    # Web framework
+mongoose             ^8.23.0    # MongoDB ODM
+bcryptjs             ^2.4.3     # Password hashing
+jsonwebtoken         ^9.0.2     # JWT authentication
+dotenv               ^16.4.5    # Environment variable loader
+cors                 ^2.8.5     # Cross-origin resource sharing
+@google/genai        ^1.44.0    # Google Gemini AI SDK
+
+# Dev
+nodemon              ^3.1.7     # Auto-restart server on changes
+
+
+# ── Frontend (client/package.json) ───────────────────────────
+react                ^18.3.1    # UI library
+react-dom            ^18.3.1    # React DOM renderer
+react-router-dom     ^6.26.2    # Client-side routing
+axios                ^1.7.7     # HTTP client
+uuid                 ^13.0.0    # UUID generation for chat sessions
+
+# Dev
+vite                 ^5.4.9     # Frontend build tool
+@vitejs/plugin-react ^4.3.2     # Vite React plugin
+tailwindcss          ^3.4.14    # Utility-first CSS framework
+postcss              ^8.4.47    # CSS processing
+autoprefixer         ^10.4.20   # CSS vendor prefixes
+
+
+# ── External Services ─────────────────────────────────────────
+MongoDB Atlas        # Cloud database  — https://www.mongodb.com/atlas
+Google Gemini API    # AI chatbot      — https://aistudio.google.com/app/apikey
