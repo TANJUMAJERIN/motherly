@@ -4,8 +4,6 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Navbar from "../components/Navbar";
 
-const CHATBOT_WEBHOOK_URL = import.meta.env.VITE_CHATBOT_WEBHOOK_URL;
-
 const TOPICS = [
   {
     key: "pregnancy",
@@ -73,6 +71,12 @@ const BOT_MESSAGE_COMPONENTS = {
 };
 
 export default function Chatbot() {
+  const sessionIdRef = useRef(
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : String(Date.now()),
+  );
+
   const [messages, setMessages] = useState([
     {
       id: 1,
@@ -150,21 +154,10 @@ export default function Chatbot() {
     setTyping(true);
 
     try {
-      if (!CHATBOT_WEBHOOK_URL) {
-        throw new Error("Missing chatbot webhook URL");
-      }
-
-      const res = await axios.post(
-        CHATBOT_WEBHOOK_URL,
-        {
-          message: text,
-        },
-        {
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
-      );
+      const res = await axios.post("/api/chatbot/message", {
+        message: text,
+        sessionId: sessionIdRef.current,
+      });
 
       const botMsg = {
         id: Date.now() + 1,
